@@ -276,8 +276,8 @@ body{font-family:var(--font-display);background:var(--bg);color:var(--txt);
         <div class="tab" onclick="swTab(this,'buyer')">⑤ バイヤー実績</div>
         <div class="tab" onclick="swTab(this,'site')">⑥ 依頼サイト実績</div>
         <div class="tab" onclick="swTab(this,'insight')">⑦ 拠点・エリア所見</div>
-        <div class="tab" onclick="swTab(this,'weekly')">⑧ 週次進捗</div>
-        <div class="tab" onclick="swTab(this,'daily')">⑨ 日次進捗</div>
+        <div class="tab" onclick="swTab(this,'weekly')">⑧ 拠点別進捗</div>
+        <div class="tab" onclick="swTab(this,'daily')">⑨ 週次進捗</div>
       </div>
     </div>
     <div class="topbar-right">
@@ -595,50 +595,52 @@ body{font-family:var(--font-display);background:var(--bg);color:var(--txt);
   </div>
 </div>
 
-<!-- ⑧ 週次進捗 -->
+<!-- ⑧ 拠点別進捗 -->
 <div id="pane-weekly" class="stack" style="display:none;">
   <div class="card">
-    <div class="sh">週次進捗データ
-      <span class="note">スプレッドシートのWeeklyタブから取得</span>
+    <div class="sh">表示月を選択</div>
+    <div class="ct" id="month-tabs-base-prog"></div>
+  </div>
+  <div class="kpi-row" id="base-prog-kpi"></div>
+  <div class="card">
+    <div class="sh">拠点別 買取粗利 — <span id="base-prog-month-label">—</span>
+      <span class="note">出張・宅配・店頭の合計</span>
     </div>
-    <button class="mb mb-p" id="btn-load-weekly" onclick="loadWeeklyData()" style="margin-bottom:14px;">
-      📥 週次データを取得
-    </button>
-    <div id="weekly-status"></div>
-    <div class="grid-2" style="margin-top:14px;">
-      <div>
-        <div class="chart-sub-label">出張 週次買取粗利推移</div>
-        <div class="chart-wrap" style="height:260px;"><canvas id="chart-weekly-fs"></canvas></div>
-      </div>
-      <div>
-        <div class="chart-sub-label">宅配・店頭 週次買取粗利推移</div>
-        <div class="chart-wrap" style="height:260px;"><canvas id="chart-weekly-tkst"></canvas></div>
-      </div>
+    <div class="chart-wrap" style="height:300px;"><canvas id="chart-base-prog-total"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="sh">拠点別 出張 買取粗利</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="chart-base-prog-fs"></canvas></div>
     </div>
-    <div class="t-scroll" style="margin-top:14px;">
-      <table class="t compact" id="tbl-weekly"></table>
+    <div class="card">
+      <div class="sh">拠点別 宅配＋店頭 買取粗利</div>
+      <div class="chart-wrap" style="height:240px;"><canvas id="chart-base-prog-tkst"></canvas></div>
     </div>
+  </div>
+  <div class="card">
+    <div class="sh">拠点別 詳細実績（<span id="base-prog-detail-label">—</span>）</div>
+    <div class="t-scroll"><table class="t" id="tbl-base-prog"></table></div>
+  </div>
+  <div class="card">
+    <div class="sh">拠点別 粗利率比較</div>
+    <div class="chart-wrap" style="height:260px;"><canvas id="chart-base-prog-rate"></canvas></div>
   </div>
 </div>
 
-<!-- ⑨ 日次進捗 -->
+<!-- ⑨ 週次進捗 -->
 <div id="pane-daily" class="stack" style="display:none;">
   <div class="card">
-    <div class="sh">日次進捗データ
-      <span class="note">スプレッドシートのDailyタブから取得</span>
+    <div class="sh">エリア週次進捗（出張）
+      <span class="note">直近4週分 — スプレッドシートのWeekly（出張）タブから取得</span>
     </div>
-    <button class="mb mb-p" id="btn-load-daily" onclick="loadDailyData()" style="margin-bottom:14px;">
-      📥 日次データを取得
+    <button class="mb mb-p" id="btn-load-weekly2" onclick="loadWeekly2Data()" style="margin-bottom:14px;">
+      📥 週次データを取得
     </button>
-    <div id="daily-status"></div>
-    <div class="card" style="margin-top:14px;">
-      <div class="sh">日次 買取粗利推移（当月）
-        <span class="note">最新取得月の日別データ</span>
-      </div>
-      <div class="chart-wrap" style="height:280px;"><canvas id="chart-daily-fs"></canvas></div>
-    </div>
+    <div id="weekly2-status"></div>
+    <div class="chart-wrap" style="height:280px;margin-top:14px;"><canvas id="chart-weekly2"></canvas></div>
     <div class="t-scroll" style="margin-top:14px;">
-      <table class="t compact" id="tbl-daily"></table>
+      <table class="t" id="tbl-weekly2"></table>
     </div>
   </div>
 </div>
@@ -991,6 +993,11 @@ async function fetchViaGas(tabName){
 const GAS_TAB_NAMES = { fs:'data_fs', tk:'data_tk', st:'data_st' };
 const GAS_MONTHLY_TAB_NAMES = { fs:'monthly_fs', tk:'monthly_tk', st:'monthly_st' };
 const GAS_WEEKLY_TAB_NAMES  = { fs:'weekly_fs',  tk:'weekly_tk',  st:'weekly_st' };
+const WEEKLY_URLS = {
+  fs: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=1614483466',
+  tk: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=1681698314',
+  st: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=512297252',
+};
 const GAS_DAILY_TAB_NAMES   = { fs:'daily_fs',   tk:'daily_tk',   st:'daily_st' };
 
 async function loadFromSheet(ch){
@@ -1231,7 +1238,7 @@ function renderMonthTabs(){
 
   const tabHtmlWithAll = (months.length===0) ? '' :
     tabHtml + `<div class="ct-btn annual-btn ${curMonth==='ALL'?'on':''}" onclick="selectMonth('ALL')">通期</div>`;
-  ['month-tabs-ch','month-tabs-bd','month-tabs-buyer','month-tabs-site','month-tabs-insight'].forEach(id=>{
+  ['month-tabs-ch','month-tabs-bd','month-tabs-buyer','month-tabs-site','month-tabs-insight','month-tabs-base-prog'].forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.innerHTML = tabHtmlWithAll;
   });
@@ -1245,6 +1252,7 @@ function selectMonth(m){
   if(document.getElementById('pane-buyer').style.display !== 'none') renderBuyerTable();
   if(document.getElementById('pane-site').style.display !== 'none') renderSiteTable();
   if(document.getElementById('pane-insight').style.display !== 'none') renderInsightTab();
+  if(document.getElementById('pane-weekly').style.display !== 'none') renderBaseProgTab();
 }
 
 function renderBuyerTable(){
@@ -1589,24 +1597,24 @@ function renderInsightBase(){
 }
 
 function visitRateOf(name){
-  const k = baseVal('fs',curMonth,name,'kensuu');
-  const h = baseVal('fs',curMonth,name,'houmon');
-  if(k!=null && h) return k/h*100;
+  // 拠点別の訪問数はCSVに存在しないため、Monthly確定値（エリア全体）を参照
+  // 拠点別visitrateが埋まっている場合（2月〜6月）はそれを優先
   const vr = baseVal('fs',curMonth,name,'visitrate');
   if(vr!=null) return vr;
-  // 拠点別確定値がない月はエリア全体の訪問買取率を返す
-  return MONTHLY_CONFIRMED.fs_visitrate && MONTHLY_CONFIRMED.fs_visitrate[curMonth] || null;
+  // それ以外はエリア全体の訪問買取率を返す（拠点別は算出不可）
+  const areaVr = MONTHLY_CONFIRMED.fs_visitrate && MONTHLY_CONFIRMED.fs_visitrate[curMonth];
+  return areaVr || null;
 }
 function tkKaitoritsuOf(name){
   const k = baseVal('tk',curMonth,name,'kensuu');
   const h = baseVal('tk',curMonth,name,'haichi');
-  if(k!=null && h) return k/h*100;
+  if(k!=null && h && h>0) return Math.min(k/h*100, 100);  // 100%上限
   return baseVal('tk',curMonth,name,'kaitoritsu');
 }
 function stKaitoritsuOf(name){
   const k = baseVal('st',curMonth,name,'kensuu');
   const r = baseVal('st',curMonth,name,'raisuten');
-  if(k!=null && r) return k/r*100;
+  if(k!=null && r && r>0) return Math.min(k/r*100, 100);  // 100%上限
   return baseVal('st',curMonth,name,'kaitoritsu');
 }
 
@@ -2311,430 +2319,196 @@ function swTab(el, id){
   if(id==='buyer') renderBuyerTable();
   if(id==='site') renderSiteTable();
   if(id==='insight') renderInsightTab();
+  if(id==='weekly') renderBaseProgTab();
 }
 
 // ═══════════════════════════════════════════
-// ⑧ 週次進捗 / ⑨ 日次進捗
+// ⑧ 拠点別進捗
 // ═══════════════════════════════════════════
-async function loadWeeklyData(){
-  const statusEl = document.getElementById('weekly-status');
-  document.getElementById('btn-load-weekly').disabled = true;
-  statusEl.innerHTML = `<div class="status-bar"><span class="sp"></span>週次データを取得中…</div>`;
-  try {
-    const [fsTxt, tkTxt, stTxt] = await Promise.all([
-      GAS_URL ? fetchViaGas(GAS_WEEKLY_TAB_NAMES.fs) : fetch(MONTHLY_URLS.weekly_fs).then(r=>{ if(!r.ok) throw new Error('出張Weekly取得失敗'); return r.text(); }),
-      GAS_URL ? fetchViaGas(GAS_WEEKLY_TAB_NAMES.tk) : fetch(MONTHLY_URLS.weekly_tk).then(r=>{ if(!r.ok) throw new Error('宅配Weekly取得失敗'); return r.text(); }),
-      GAS_URL ? fetchViaGas(GAS_WEEKLY_TAB_NAMES.st) : fetch(MONTHLY_URLS.weekly_st).then(r=>{ if(!r.ok) throw new Error('店頭Weekly取得失敗'); return r.text(); }),
-    ]);
-    const fsWeekly = parseWeeklyCSV(fsTxt);
-    const tkWeekly = parseWeeklyCSV(tkTxt);
-    const stWeekly = parseWeeklyCSV(stTxt);
-    renderWeeklyCharts(fsWeekly, tkWeekly, stWeekly);
-    statusEl.innerHTML = `<div class="status-bar ok">✓ 週次データを取得しました（${fsWeekly.weeks.length}週分）</div>`;
-  } catch(e){
-    const isFetch = e.message.includes('Failed to fetch')||e.message.includes('fetch');
-    const msg = isFetch ? '接続失敗（Failed to fetch）。社内Googleアカウントでログイン後に再試行してください。' : e.message;
-    statusEl.innerHTML = `<div class="status-bar err">${msg}</div>`;
+let curBaseProgMonth = null;
+
+function renderBaseProgTab(){
+  const months = getAllMonths();
+  if(!months.length) return;
+  if(!curBaseProgMonth || (curBaseProgMonth!=='ALL' && !months.includes(curBaseProgMonth))){
+    curBaseProgMonth = months[months.length-1];
   }
-  document.getElementById('btn-load-weekly').disabled = false;
-}
+  const el = document.getElementById('month-tabs-base-prog');
+  if(el) el.innerHTML = months.map(m=>
+    `<div class="ct-btn ${m===curBaseProgMonth?'on':''}" onclick="selectBaseProgMonth(${m})">${m}月</div>`
+  ).join('') + `<div class="ct-btn annual-btn ${curBaseProgMonth==='ALL'?'on':''}" onclick="selectBaseProgMonth('ALL')">通期</div>`;
 
-function parseWeeklyCSV(text){
-  const rows = parseCSVText(text);
-  const weekRow = rows.find(r=>String(r[0]||'').trim()==='週');
-  if(!weekRow) return {weeks:[], arari:[]};
-  const arariRow = rows.find(r=>String(r[0]||'').trim()==='買取粗利額' && rows.indexOf(r) > rows.indexOf(weekRow));
-  const weeks=[], arariVals=[];
-  weekRow.slice(1).forEach((w,i)=>{
-    const wNum = parseInt(w);
-    const aVal = arariRow ? numClean(arariRow[i+1]) : null;
-    if(wNum && aVal!=null){ weeks.push(wNum); arariVals.push(aVal); }
+  const m = curBaseProgMonth;
+  const label = monthLabelOf(m);
+  const el2 = document.getElementById('base-prog-month-label');
+  const el3 = document.getElementById('base-prog-detail-label');
+  if(el2) el2.textContent = label;
+  if(el3) el3.textContent = label;
+
+  const fsA = BASE_NAMES.map(b=>baseVal('fs',m,b,'arari')||0);
+  const tkA = BASE_NAMES.map(b=>baseVal('tk',m,b,'arari')||0);
+  const stA = BASE_NAMES.map(b=>baseVal('st',m,b,'arari')||0);
+  const fsH = BASE_NAMES.map(b=>baseVal('fs',m,b,'hanbai')||0);
+  const tkH = BASE_NAMES.map(b=>baseVal('tk',m,b,'hanbai')||0);
+  const stH = BASE_NAMES.map(b=>baseVal('st',m,b,'hanbai')||0);
+  const fsK = BASE_NAMES.map(b=>baseVal('fs',m,b,'kensuu')||0);
+  const tkK = BASE_NAMES.map(b=>baseVal('tk',m,b,'kensuu')||0);
+  const stK = BASE_NAMES.map(b=>baseVal('st',m,b,'kensuu')||0);
+  const totA = BASE_NAMES.map((_,i)=>fsA[i]+tkA[i]+stA[i]);
+  const totH = BASE_NAMES.map((_,i)=>fsH[i]+tkH[i]+stH[i]);
+
+  const topIdx = totA.indexOf(Math.max(...totA));
+  const ta = totA.reduce((s,v)=>s+v,0);
+  const th = totH.reduce((s,v)=>s+v,0);
+  const kpiEl = document.getElementById('base-prog-kpi');
+  if(kpiEl) kpiEl.innerHTML = [
+    {l:'最高粗利拠点', v: BASE_NAMES[topIdx], sub: fM(totA[topIdx])},
+    {l:'エリア合計粗利', v: fM(ta), sub: label},
+    {l:'全体粗利率', v: fP(th?ta/th*100:null), sub: '3チャネル合計'},
+  ].map(it=>`<div class="kpi highlight"><div class="kpi-l">${it.l}</div><div class="kpi-v" style="font-size:18px;">${it.v}</div><div class="kpi-sub">${it.sub}</div></div>`).join('');
+
+  destroyChart('chart-base-prog-total');
+  const c1=document.getElementById('chart-base-prog-total');
+  if(c1) chartInstances['chart-base-prog-total']=new Chart(c1,{type:'bar',
+    data:{labels:BASE_NAMES,datasets:[
+      {label:'出張',data:fsA,backgroundColor:TIDEPOOL[0],borderRadius:4,maxBarThickness:22},
+      {label:'宅配',data:tkA,backgroundColor:TIDEPOOL[1],borderRadius:4,maxBarThickness:22},
+      {label:'店頭',data:stA,backgroundColor:TIDEPOOL[2],borderRadius:4,maxBarThickness:22},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#9bb0d1',font:{size:12}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fM(c.raw)}}},
+      scales:{x:{ticks:{color:'#9bb0d1',font:{size:13}},grid:{display:false}},y:{ticks:{color:'#9bb0d1',font:{size:12},callback:v=>fM(v)},grid:{color:'rgba(155,176,209,.14)'}}}
+    }
   });
-  return {weeks, arari:arariVals};
-}
 
-function renderWeeklyCharts(fs, tk, st){
-  destroyChart('chart-weekly-fs');
-  destroyChart('chart-weekly-tkst');
-  const ctx1 = document.getElementById('chart-weekly-fs');
-  const ctx2 = document.getElementById('chart-weekly-tkst');
-  if(ctx1 && fs.weeks.length){
-    chartInstances['chart-weekly-fs'] = new Chart(ctx1, {
-      type:'line',
-      data:{ labels: fs.weeks.map(w=>`W${w}`),
-             datasets:[{label:'出張', data:fs.arari, borderColor:TIDEPOOL[0], backgroundColor:TIDEPOOL[0]+'22',
-                        fill:true, tension:.3, pointRadius:3, borderWidth:2}] },
-      options:{ responsive:true, maintainAspectRatio:false,
-        plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c=>'¥'+Math.round(c.raw).toLocaleString() } } },
-        scales:{ x:{ ticks:{color:'#9bb0d1',font:{size:11}}, grid:{display:false} },
-                 y:{ ticks:{color:'#9bb0d1',font:{size:11},callback:v=>'¥'+(v/1e6).toFixed(0)+'M'}, grid:{color:'rgba(155,176,209,.14)'} } }
+  destroyChart('chart-base-prog-fs');
+  const c2=document.getElementById('chart-base-prog-fs');
+  if(c2) chartInstances['chart-base-prog-fs']=new Chart(c2,{type:'bar',
+    data:{labels:BASE_NAMES,datasets:[{label:'出張',data:fsA,backgroundColor:TIDEPOOL[0],borderRadius:4,maxBarThickness:32}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fM(c.raw)}}},
+      scales:{x:{ticks:{color:'#9bb0d1',font:{size:12}},grid:{display:false}},y:{ticks:{color:'#9bb0d1',font:{size:11},callback:v=>fM(v)},grid:{color:'rgba(155,176,209,.14)'}}}
+    }
+  });
+
+  destroyChart('chart-base-prog-tkst');
+  const c3=document.getElementById('chart-base-prog-tkst');
+  if(c3) chartInstances['chart-base-prog-tkst']=new Chart(c3,{type:'bar',
+    data:{labels:BASE_NAMES,datasets:[
+      {label:'宅配',data:tkA,backgroundColor:TIDEPOOL[1],borderRadius:4,maxBarThickness:28},
+      {label:'店頭',data:stA,backgroundColor:TIDEPOOL[2],borderRadius:4,maxBarThickness:28},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:true,labels:{color:'#9bb0d1',font:{size:12}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fM(c.raw)}}},
+      scales:{x:{ticks:{color:'#9bb0d1',font:{size:12}},grid:{display:false}},y:{stacked:true,ticks:{color:'#9bb0d1',font:{size:11},callback:v=>fM(v)},grid:{color:'rgba(155,176,209,.14)'}}}
+    }
+  });
+
+  destroyChart('chart-base-prog-rate');
+  const c4=document.getElementById('chart-base-prog-rate');
+  if(c4){
+    const fsR=BASE_NAMES.map((_,i)=>fsH[i]?Math.round(fsA[i]/fsH[i]*1000)/10:0);
+    const tkR=BASE_NAMES.map((_,i)=>tkH[i]?Math.round(tkA[i]/tkH[i]*1000)/10:0);
+    const stR=BASE_NAMES.map((_,i)=>stH[i]?Math.round(stA[i]/stH[i]*1000)/10:0);
+    chartInstances['chart-base-prog-rate']=new Chart(c4,{type:'bar',
+      data:{labels:BASE_NAMES,datasets:[
+        {label:'出張',data:fsR,backgroundColor:TIDEPOOL[0],borderRadius:4,maxBarThickness:22},
+        {label:'宅配',data:tkR,backgroundColor:TIDEPOOL[1],borderRadius:4,maxBarThickness:22},
+        {label:'店頭',data:stR,backgroundColor:TIDEPOOL[2],borderRadius:4,maxBarThickness:22},
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:true,labels:{color:'#9bb0d1',font:{size:12}}},tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw+'%'}}},
+        scales:{x:{ticks:{color:'#9bb0d1',font:{size:13}},grid:{display:false}},y:{ticks:{color:'#9bb0d1',font:{size:12},callback:v=>v+'%'},grid:{color:'rgba(155,176,209,.14)'}}}
       }
     });
   }
-  if(ctx2 && tk.weeks.length){
-    const minLen = Math.min(tk.weeks.length, st.weeks.length);
-    chartInstances['chart-weekly-tkst'] = new Chart(ctx2, {
-      type:'line',
-      data:{ labels: tk.weeks.slice(0,minLen).map(w=>`W${w}`),
-             datasets:[
-               {label:'宅配', data:tk.arari.slice(0,minLen), borderColor:TIDEPOOL[1], backgroundColor:TIDEPOOL[1]+'22', fill:true, tension:.3, pointRadius:3, borderWidth:2},
-               {label:'店頭', data:st.arari.slice(0,minLen), borderColor:TIDEPOOL[2], backgroundColor:TIDEPOOL[2]+'22', fill:true, tension:.3, pointRadius:3, borderWidth:2},
-             ] },
-      options:{ responsive:true, maintainAspectRatio:false,
-        plugins:{ legend:{display:true, labels:{color:'#9bb0d1',font:{size:12}}},
-          tooltip:{ callbacks:{ label: c=>c.dataset.label+': ¥'+Math.round(c.raw).toLocaleString() } } },
-        scales:{ x:{ ticks:{color:'#9bb0d1',font:{size:11}}, grid:{display:false} },
-                 y:{ ticks:{color:'#9bb0d1',font:{size:11},callback:v=>'¥'+(v/1e6).toFixed(0)+'M'}, grid:{color:'rgba(155,176,209,.14)'} } }
+
+  const tblEl=document.getElementById('tbl-base-prog');
+  if(tblEl) tblEl.innerHTML=tbl(
+    ['拠点','出張粗利','宅配粗利','店頭粗利','合計粗利','出張件数','宅配件数','店頭件数','合計件数','粗利率'],
+    BASE_NAMES.map((b,i)=>{
+      const tA=totA[i],tH=totH[i],tK=fsK[i]+tkK[i]+stK[i];
+      return [b,fM(fsA[i]),fM(tkA[i]),fM(stA[i]),fM(tA),
+              f(fsK[i])+'件',f(tkK[i])+'件',f(stK[i])+'件',f(tK)+'件',
+              tH?fP(tA/tH*100):'—'];
+    })
+  );
+}
+function selectBaseProgMonth(m){ curBaseProgMonth=m; renderBaseProgTab(); }
+
+// ⑨ 週次進捗（出張 直近4週）
+// ═══════════════════════════════════════════
+async function loadWeekly2Data(){
+  const statusEl=document.getElementById('weekly2-status');
+  const btn=document.getElementById('btn-load-weekly2');
+  btn.disabled=true;
+  statusEl.innerHTML=`<div class="status-bar"><span class="sp"></span>週次データを取得中…</div>`;
+  try{
+    let text = null;
+    // GAS経由を試みる
+    if(GAS_URL){
+      try{ text = await fetchViaGas(GAS_WEEKLY_TAB_NAMES.fs); }catch(e){ text=null; }
+    }
+    // 直接fetch
+    if(!text){
+      const res = await fetch(WEEKLY_URLS.fs);
+      if(!res.ok) throw new Error('取得失敗 status:'+res.status);
+      text = await res.text();
+    }
+    const rows = parseCSVText(text);
+    // 週番号行を探す
+    const weekRow = rows.find(r=>String(r[0]||'').trim()==='週');
+    const arariRow = rows.find(r=>String(r[0]||'').trim()==='買取粗利額' && rows.indexOf(r)>rows.indexOf(weekRow));
+    const kensRow  = rows.find(r=>String(r[0]||'').trim()==='買取件数' && rows.indexOf(r)>rows.indexOf(weekRow));
+    const tankaRow = rows.find(r=>String(r[0]||'').trim()==='粗利単価' && rows.indexOf(r)>rows.indexOf(weekRow));
+    const vrRow    = rows.find(r=>String(r[0]||'').trim()==='訪問買取率' && rows.indexOf(r)>rows.indexOf(weekRow));
+    if(!weekRow||!arariRow) throw new Error('週次データの形式が想定と異なります');
+
+    // データのある最後の4週を抽出
+    const weeks=[],araris=[],kenss=[],tankas=[],vrs=[];
+    weekRow.slice(1).forEach((w,i)=>{
+      const wn=parseInt(w);
+      const av=numClean(arariRow[i+1]);
+      if(wn && av!=null && av>0){ weeks.push(wn); araris.push(av); kenss.push(numClean(kensRow?kensRow[i+1]:null)); tankas.push(numClean(tankaRow?tankaRow[i+1]:null)); vrs.push(vrRow?String(vrRow[i+1]||''):''); }
+    });
+    // 直近4週
+    const last4w=weeks.slice(-4), last4a=araris.slice(-4), last4k=kenss.slice(-4), last4t=tankas.slice(-4), last4v=vrs.slice(-4);
+
+    // グラフ
+    destroyChart('chart-weekly2');
+    const ctx=document.getElementById('chart-weekly2');
+    if(ctx) chartInstances['chart-weekly2']=new Chart(ctx,{type:'bar',
+      data:{labels:last4w.map(w=>`W${w}`),
+        datasets:[{label:'出張買取粗利',data:last4a,backgroundColor:TIDEPOOL[0],borderRadius:6,maxBarThickness:60}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},
+          tooltip:{callbacks:{label:c=>fM(c.raw)}},
+          datalabels:{display:false}
+        },
+        scales:{x:{ticks:{color:'#9bb0d1',font:{size:14,weight:'bold'}},grid:{display:false}},
+                y:{ticks:{color:'#9bb0d1',font:{size:12},callback:v=>fM(v)},grid:{color:'rgba(155,176,209,.14)'}}}
       }
     });
+
+    // テーブル
+    const tblEl=document.getElementById('tbl-weekly2');
+    if(tblEl) tblEl.innerHTML=tbl(
+      ['週','買取粗利額','買取件数','粗利単価','訪問買取率'],
+      last4w.map((w,i)=>[
+        `W${w}`, fM(last4a[i]),
+        last4k[i]!=null?f(last4k[i])+'件':'—',
+        last4t[i]!=null?fM(last4t[i]):'—',
+        last4v[i]||'—'
+      ])
+    );
+    statusEl.innerHTML=`<div class="status-bar ok">✓ 週次データを取得しました（W${last4w[0]}〜W${last4w[last4w.length-1]}、直近4週）</div>`;
+  }catch(e){
+    const isFetch=e.message.includes('fetch')||e.message.includes('Failed');
+    statusEl.innerHTML=`<div class="status-bar err">${isFetch?'接続失敗。社内Googleアカウントでログイン後に再試行してください。':e.message}</div>`;
   }
-  // 週次テーブル
-  const len = fs.weeks.length;
-  const heads = ['週', '出張粗利', '宅配粗利', '店頭粗利', '合計'];
-  const tableRows = fs.weeks.map((w,i)=>[
-    `W${w}`,
-    fM(fs.arari[i]), fM(tk.arari[i]||0), fM(st.arari[i]||0),
-    fM((fs.arari[i]||0)+(tk.arari[i]||0)+(st.arari[i]||0)),
-  ]);
-  document.getElementById('tbl-weekly').innerHTML = tbl(heads, tableRows);
+  btn.disabled=false;
 }
 
-async function loadDailyData(){
-  const statusEl = document.getElementById('daily-status');
-  document.getElementById('btn-load-daily').disabled = true;
-  statusEl.innerHTML = `<div class="status-bar"><span class="sp"></span>日次データを取得中…</div>`;
-  try {
-    const [fsTxt, tkTxt, stTxt] = await Promise.all([
-      GAS_URL ? fetchViaGas(GAS_DAILY_TAB_NAMES.fs) : fetch(MONTHLY_URLS.daily_fs).then(r=>{ if(!r.ok) throw new Error('出張Daily取得失敗'); return r.text(); }),
-      GAS_URL ? fetchViaGas(GAS_DAILY_TAB_NAMES.tk) : fetch(MONTHLY_URLS.daily_tk).then(r=>{ if(!r.ok) throw new Error('宅配Daily取得失敗'); return r.text(); }),
-      GAS_URL ? fetchViaGas(GAS_DAILY_TAB_NAMES.st) : fetch(MONTHLY_URLS.daily_st).then(r=>{ if(!r.ok) throw new Error('店頭Daily取得失敗'); return r.text(); }),
-    ]);
-    const fsDaily = parseDailyCSV(fsTxt);
-    const tkDaily = parseDailyCSV(tkTxt);
-    const stDaily = parseDailyCSV(stTxt);
-    renderDailyCharts(fsDaily, tkDaily, stDaily);
-    statusEl.innerHTML = `<div class="status-bar ok">✓ 日次データを取得しました（直近${fsDaily.labels.length}日分）</div>`;
-  } catch(e){
-    const isFetch = e.message.includes('Failed to fetch')||e.message.includes('fetch');
-    const msg = isFetch ? '接続失敗（Failed to fetch）。社内Googleアカウントでログイン後に再試行してください。' : e.message;
-    statusEl.innerHTML = `<div class="status-bar err">${msg}</div>`;
-  }
-  document.getElementById('btn-load-daily').disabled = false;
-}
 
-function parseDailyCSV(text){
-  const rows = parseCSVText(text);
-  const headerRow = rows.find(r=>String(r[0]||'').match(/^\s*(出張買取|宅配買取|店頭買取)\s*$/));
-  if(!headerRow) return {labels:[], arari:[]};
-  const arariRow = rows.find(r=>String(r[0]||'').trim()==='買取粗利額' && rows.indexOf(r)>rows.indexOf(headerRow));
-  const labels=[], arariVals=[];
-  headerRow.slice(1).forEach((h,i)=>{
-    const dateStr=String(h||'').trim();
-    if(!dateStr || !dateStr.match(/\d+\/\d+/)) return;
-    const aVal = arariRow ? numClean(arariRow[i+1]) : null;
-    if(aVal!=null && aVal>0){ labels.push(dateStr.split('/').slice(0,2).join('/')); arariVals.push(aVal); }
-  });
-  // 直近90日分のみ
-  return {labels:labels.slice(-90), arari:arariVals.slice(-90)};
-}
-
-function renderDailyCharts(fs, tk, st){
-  destroyChart('chart-daily-fs');
-  const ctx = document.getElementById('chart-daily-fs');
-  if(ctx && fs.labels.length){
-    chartInstances['chart-daily-fs'] = new Chart(ctx, {
-      type:'bar',
-      data:{ labels: fs.labels,
-             datasets:[
-               {label:'出張', data:fs.arari, backgroundColor:TIDEPOOL[0]+'bb', borderRadius:2, maxBarThickness:10},
-               {label:'宅配', data:tk.arari.slice(0,fs.labels.length), backgroundColor:TIDEPOOL[1]+'bb', borderRadius:2, maxBarThickness:10},
-               {label:'店頭', data:st.arari.slice(0,fs.labels.length), backgroundColor:TIDEPOOL[2]+'bb', borderRadius:2, maxBarThickness:10},
-             ] },
-      options:{ responsive:true, maintainAspectRatio:false,
-        plugins:{ legend:{display:true, labels:{color:'#9bb0d1',font:{size:12}}},
-          tooltip:{ callbacks:{ label: c=>c.dataset.label+': ¥'+Math.round(c.raw).toLocaleString() } } },
-        scales:{
-          x:{ stacked:true, ticks:{color:'#9bb0d1',font:{size:9},maxRotation:45}, grid:{display:false} },
-          y:{ stacked:true, ticks:{color:'#9bb0d1',font:{size:11},callback:v=>'¥'+(v/1e6).toFixed(0)+'M'}, grid:{color:'rgba(155,176,209,.14)'} }
-        }
-      }
-    });
-  }
-  // 日次テーブル（直近30日）
-  const len = Math.min(fs.labels.length, 30);
-  const heads = ['日付', '出張粗利', '宅配粗利', '店頭粗利', '日次合計'];
-  const tableRows = fs.labels.slice(-len).map((lbl,i)=>{
-    const ri = fs.labels.length - len + i;
-    const fsV=fs.arari[ri]||0, tkV=tk.arari[ri]||0, stV=st.arari[ri]||0;
-    return [lbl, fM(fsV), fM(tkV), fM(stV), fM(fsV+tkV+stV)];
-  }).reverse();
-  document.getElementById('tbl-daily').innerHTML = tbl(heads, tableRows);
-}
-
-function swCh(el, ch){
-  document.querySelectorAll('.ct-btn').forEach(b=>{ if(!b.closest('#base-tabs')) b.classList.remove('on'); });
-  el.classList.add('on');
-  ['fs','tk','st'].forEach(id=> document.getElementById('ch-'+id).style.display = id===ch?'':'none');
-}
-function openModal(){ document.getElementById('modal').classList.add('open'); }
-function closeModal(){ document.getElementById('modal').classList.remove('open'); }
-
-function swModalTab(el, id){
-  document.querySelectorAll('.modal-tab').forEach(t=>t.classList.remove('on'));
-  el.classList.add('on');
-  ['mtab-rawdata','mtab-monthly','mtab-upload'].forEach(tid=>{
-    const p=document.getElementById(tid);
-    if(p) p.style.display=tid===id?'':'none';
-  });
-}
-
-// ═══════════════════════════════════════════
-// Monthly 照合（精査プレビュー）
-// ═══════════════════════════════════════════
-const MONTHLY_URLS = {
-  fs: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=930550257',
-  tk: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=40360723',
-  st: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=44757670',
-  weekly_fs: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=1614483466',
-  weekly_tk: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=1681698314',
-  weekly_st: 'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=512297252',
-  daily_fs:  'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=0',
-  daily_tk:  'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=1111172006',
-  daily_st:  'https://docs.google.com/spreadsheets/d/1wRHlqMMQQaybhKf0kHEL3ufBic13berkNbLlY-qE4hc/export?format=csv&gid=738671386',
-};
-
-function numClean(s){
-  if(!s) return null;
-  const v=String(s).trim().replace(/,/g,'').replace(/%/g,'');
-  if(!v || v.startsWith('#')) return null;
-  const n=parseFloat(v);
-  return isNaN(n)?null:n;
-}
-
-function parseMonthlyCSV(text, ch){
-  const rows = parseCSVText(text);
-  if(!rows || rows.length<3) return null;
-
-  // ヘッダー行から月ラベルのインデックスを特定
-  const MONTH_LABELS_21 = ['7月','8月','9月','10月','11月','12月','1月','2月','3月','4月','5月','6月'];
-  const header = rows[0].map(c=>String(c||'').trim());
-
-  // 21期の月が並んでいる列インデックスを特定
-  // ヘッダーに「7月」が2回現れる場合、後ろの方が21期
-  const allIndices = [];
-  header.forEach((h,i)=>{ if(MONTH_LABELS_21.includes(h)) allIndices.push({label:h,idx:i}); });
-
-  // 21期の列: 20期(1〜12)が先に来るので、2セット目の7月以降が21期
-  // 1セット目の7月のインデックスを基準に+12後が21期の開始
-  const firstSevens = allIndices.filter(x=>x.label==='7月');
-  let monthIdxMap = {};
-  if(firstSevens.length >= 2){
-    // 21期の7月インデックスから12ヶ月分を取得
-    const startIdx = firstSevens[1].idx;
-    MONTH_LABELS_21.forEach((label,offset)=>{
-      monthIdxMap[label] = startIdx + offset;
-    });
-  } else if(firstSevens.length === 1){
-    // 1セットのみ（21期だけ）
-    MONTH_LABELS_21.forEach(label=>{
-      const found = allIndices.find(x=>x.label===label);
-      if(found) monthIdxMap[label] = found.idx;
-    });
-  } else return null;
-
-  // 各チャネルの指標行を取得
-  // 行ラベルで探す
-  const findRow = (label) => rows.find(r=>String(r[0]||'').trim()===label);
-  const getMonthVals = (row) => {
-    if(!row) return null;
-    const result={};
-    MONTH_LABELS_21.forEach(m=>{
-      const idx=monthIdxMap[m];
-      result[m] = idx!=null ? numClean(row[idx]) : null;
-    });
-    return result;
-  };
-
-  const result = {};
-  if(ch==='fs'){
-    result.arari     = getMonthVals(findRow('買取粗利額'));
-    result.kensuu    = getMonthVals(findRow('買取件数'));
-    result.houmon    = getMonthVals(findRow('出張訪問数'));
-    result.visitrate = getMonthVals(findRow('訪問買取率'));
-    result.arariritsu= getMonthVals(findRow('粗利率'));
-  } else if(ch==='tk'){
-    result.arari     = getMonthVals(findRow('買取粗利額'));
-    result.kensuu    = getMonthVals(findRow('買取件数'));
-    result.haichi    = getMonthVals(findRow('荷着数'));
-    result.kaitoritsu= getMonthVals(findRow('買取率'));
-    result.arariritsu= getMonthVals(findRow('粗利率'));
-  } else if(ch==='st'){
-    result.arari     = getMonthVals(findRow('買取粗利額'));
-    result.kensuu    = getMonthVals(findRow('買取件数'));
-    result.kaitoritsu= getMonthVals(findRow('買取率'));
-    result.arariritsu= getMonthVals(findRow('粗利率'));
-  }
-  return result;
-}
-
-async function runVerify(){
-  const statusEl = document.getElementById('verify-status');
-  const resultEl = document.getElementById('verify-result');
-  statusEl.innerHTML = `<div class="status-bar"><span class="sp"></span>Monthlyシートを取得中…</div>`;
-  resultEl.innerHTML = '';
-  document.getElementById('btn-verify').disabled = true;
-
-  try {
-    // 3チャネルのMonthlyシートを並列取得
-    const [fsTxt, tkTxt, stTxt] = await Promise.all([
-      GAS_URL ? fetchViaGas(GAS_MONTHLY_TAB_NAMES.fs) : fetch(MONTHLY_URLS.fs).then(r=>{ if(!r.ok) throw new Error('出張Monthly取得失敗'); return r.text(); }),
-      GAS_URL ? fetchViaGas(GAS_MONTHLY_TAB_NAMES.tk) : fetch(MONTHLY_URLS.tk).then(r=>{ if(!r.ok) throw new Error('宅配Monthly取得失敗'); return r.text(); }),
-      GAS_URL ? fetchViaGas(GAS_MONTHLY_TAB_NAMES.st) : fetch(MONTHLY_URLS.st).then(r=>{ if(!r.ok) throw new Error('店頭Monthly取得失敗'); return r.text(); }),
-    ]);
-
-    const monthly = {
-      fs: parseMonthlyCSV(fsTxt, 'fs'),
-      tk: parseMonthlyCSV(tkTxt, 'tk'),
-      st: parseMonthlyCSV(stTxt, 'st'),
-    };
-
-    // Raw Dataの集計値（ANNUAL）と照合
-    const MONTH_MAP = {7:'7月',8:'8月',9:'9月',10:'10月',11:'11月',12:'12月',
-                       1:'1月',2:'2月',3:'3月',4:'4月',5:'5月',6:'6月'};
-    const getAllMonths21 = () => [7,8,9,10,11,12,1,2,3,4,5,6].filter(m=>{
-      const label=MONTH_MAP[m];
-      return monthly.fs && monthly.fs.arari && monthly.fs.arari[label]!=null;
-    });
-
-    const months = getAllMonths21();
-    if(months.length===0){
-      statusEl.innerHTML = `<div class="status-bar err">取得できましたが、21期のデータがまだありません（7月以降のデータが0件）。</div>`;
-      document.getElementById('btn-verify').disabled = false;
-      return;
-    }
-
-    let diffCount = 0;
-    const rows = [];
-
-    months.forEach(m=>{
-      const label = MONTH_MAP[m];
-      const checks = [
-        {
-          name: `出張 ${m}月 粗利`,
-          csv: sumChannel('fs',m,'arari'),
-          sheet: monthly.fs?.arari?.[label],
-          fmt: fM,
-        },
-        {
-          name: `出張 ${m}月 件数`,
-          csv: sumChannel('fs',m,'kensuu'),
-          sheet: monthly.fs?.kensuu?.[label],
-          fmt: v=>f(v)+'件',
-        },
-        {
-          name: `宅配 ${m}月 粗利`,
-          csv: sumChannel('tk',m,'arari'),
-          sheet: monthly.tk?.arari?.[label],
-          fmt: fM,
-        },
-        {
-          name: `店頭 ${m}月 粗利`,
-          csv: sumChannel('st',m,'arari'),
-          sheet: monthly.st?.arari?.[label],
-          fmt: fM,
-        },
-      ];
-      checks.forEach(c=>{
-        if(c.sheet==null) return; // シートにデータなし
-        const csvVal = c.csv||0;
-        const sheetVal = c.sheet||0;
-        const diff = Math.abs(csvVal-sheetVal);
-        const pct = sheetVal ? diff/sheetVal*100 : 0;
-        const isDiff = diff > 100 && pct > 0.01;
-        if(isDiff) diffCount++;
-        rows.push({name:c.name, csv:c.fmt(csvVal), sheet:c.fmt(sheetVal),
-                   isDiff, diffNote: isDiff ? `差${fM(diff)}（${pct.toFixed(2)}%）` : ''});
-      });
-    });
-
-    // 結果テーブルを構築
-    const matchRows = rows.filter(r=>!r.isDiff);
-    const diffRows  = rows.filter(r=>r.isDiff);
-    let html = '';
-
-    if(diffRows.length > 0){
-      html += `<div class="status-bar" style="background:rgba(255,182,72,.1);color:var(--warn);border-color:rgba(255,182,72,.3);margin-bottom:10px;">
-        ⚠️ ${diffRows.length}件の差異あり。<strong>CSVを優先して反映します。</strong>（差異はMonthly確定後の追加入力によるものと判断）
-      </div>`;
-    } else {
-      html += `<div class="status-bar ok" style="margin-bottom:10px;">✓ 全項目一致。Raw DataとMonthlyの数値が一致しています。</div>`;
-    }
-
-    html += `<table class="verify-table">
-      <thead><tr><th>指標</th><th>CSV（Raw Data）</th><th>Monthly シート</th><th>状態</th></tr></thead>
-      <tbody>`;
-
-    diffRows.forEach(r=>{
-      html += `<tr>
-        <td class="label-col">${r.name}</td>
-        <td class="diff">${r.csv}</td>
-        <td>${r.sheet}</td>
-        <td class="diff">⚠️ ${r.diffNote} → CSV優先</td>
-      </tr>`;
-    });
-    if(diffRows.length>0 && matchRows.length>0){
-      html += `<tr><td colspan="4" style="padding:6px 12px;color:var(--txt2);font-size:11.5px;background:var(--s2);">以下 ${matchRows.length}件は一致</td></tr>`;
-    }
-    matchRows.forEach(r=>{
-      html += `<tr>
-        <td class="label-col">${r.name}</td>
-        <td class="match">${r.csv}</td>
-        <td class="match">${r.sheet}</td>
-        <td class="match">✓</td>
-      </tr>`;
-    });
-    html += '</tbody></table>';
-
-    resultEl.innerHTML = html;
-    statusEl.innerHTML = '';
-
-    // 照合完了したら反映ボタンを有効化（CSVが既に取り込まれていれば）
-    checkApplyEnabled();
-
-  } catch(e){
-    statusEl.innerHTML = `<div class="status-bar err">${e.message}</div>`;
-  }
-  document.getElementById('btn-verify').disabled = false;
-}
-
-// Drag & drop（3ゾーン共通処理）
-document.querySelectorAll('.dropzone').forEach(dz=>{
-  const ch = dz.dataset.ch;
-  dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag'); });
-  dz.addEventListener('dragleave', ()=> dz.classList.remove('drag'));
-  dz.addEventListener('drop', e=>{
-    e.preventDefault(); dz.classList.remove('drag');
-    if(e.dataTransfer.files.length) loadChannelFile(ch, e.dataTransfer.files[0]);
-  });
-});
-['fs','tk','st'].forEach(ch=>{
-  document.getElementById('file-'+ch).addEventListener('change', e=>{
-    if(e.target.files.length) loadChannelFile(ch, e.target.files[0]);
-  });
-});
-
-// 初期表示用データロードはファイル末尾（SAMPLE定義の後）で実行
-(function tick(){
-  const n = new Date();
-  document.getElementById('clk').textContent =
-    `${n.getFullYear()}/${String(n.getMonth()+1).padStart(2,'0')}/${String(n.getDate()).padStart(2,'0')} `+
-    `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
-  setTimeout(tick, 30000);
-})();
-
-// ═══════════════════════════════════════════
-// サンプルデータ（2〜6月、実データベース）
-// ═══════════════════════════════════════════
 const SAMPLE_FS = {"7": {"名古屋": {"arari": 9790676.363636363, "kensuu": 88, "hanbai": 21479040.0, "shohinka": 665.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 19495287.363636363, "kensuu": 266, "hanbai": 39089651.0, "shohinka": 1388.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 4381703.363636362, "kensuu": 82, "hanbai": 9786067.0, "shohinka": 307.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 4806079.090909093, "kensuu": 51, "hanbai": 8115170.0, "shohinka": 212.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 5589341.272727273, "kensuu": 40, "hanbai": 12460614.0, "shohinka": 210.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 5640183.545454545, "kensuu": 65, "hanbai": 11787729.0, "shohinka": 285.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "8": {"名古屋": {"arari": 18094750.36363637, "kensuu": 131, "hanbai": 33776114.0, "shohinka": 1394.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 40695086.81818178, "kensuu": 248, "hanbai": 64690905.0, "shohinka": 2114.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 8851422.727272727, "kensuu": 110, "hanbai": 19415150.0, "shohinka": 485.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 9781757.909090914, "kensuu": 80, "hanbai": 19173667.0, "shohinka": 668.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 6360770.181818183, "kensuu": 44, "hanbai": 11801952.0, "shohinka": 390.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 4700707.727272728, "kensuu": 46, "hanbai": 10848435.0, "shohinka": 431.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "9": {"名古屋": {"arari": 19866632.636363644, "kensuu": 136, "hanbai": 42127269.0, "shohinka": 1145.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 24704993.36363637, "kensuu": 226, "hanbai": 46346357.0, "shohinka": 1491.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 10366936.54545455, "kensuu": 122, "hanbai": 24275482.0, "shohinka": 725.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 3676045.454545456, "kensuu": 51, "hanbai": 7270500.0, "shohinka": 229.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 5507122.0, "kensuu": 31, "hanbai": 12364122.0, "shohinka": 225.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 3802010.1818181826, "kensuu": 30, "hanbai": 9570192.0, "shohinka": 148.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "10": {"名古屋": {"arari": 20852716.363636367, "kensuu": 126, "hanbai": 44635080.0, "shohinka": 1448.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 26055712.818181816, "kensuu": 216, "hanbai": 49899031.0, "shohinka": 1664.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 7294414.545454547, "kensuu": 117, "hanbai": 15236860.0, "shohinka": 531.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 4548827.545454545, "kensuu": 37, "hanbai": 10929293.0, "shohinka": 278.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 4689381.2727272725, "kensuu": 44, "hanbai": 8575654.0, "shohinka": 331.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 3480710.9090909096, "kensuu": 33, "hanbai": 8971620.0, "shohinka": 163.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "11": {"名古屋": {"arari": 13550653.09090909, "kensuu": 114, "hanbai": 24132744.0, "shohinka": 923.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 15731333.636363633, "kensuu": 168, "hanbai": 29261970.0, "shohinka": 1150.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 7902068.454545458, "kensuu": 131, "hanbai": 16120723.0, "shohinka": 569.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 5852937.909090909, "kensuu": 39, "hanbai": 11303847.0, "shohinka": 367.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 6880486.272727273, "kensuu": 33, "hanbai": 11550759.0, "shohinka": 565.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 2371828.8181818184, "kensuu": 41, "hanbai": 5429647.0, "shohinka": 178.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "12": {"名古屋": {"arari": 20176747.090909094, "kensuu": 132, "hanbai": 33281838.0, "shohinka": 1076.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 19155284.090909086, "kensuu": 173, "hanbai": 39382375.0, "shohinka": 1581.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 10332256.454545451, "kensuu": 133, "hanbai": 22561211.0, "shohinka": 592.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 8404256.818181818, "kensuu": 41, "hanbai": 20392075.0, "shohinka": 403.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 5995558.727272728, "kensuu": 31, "hanbai": 11352786.0, "shohinka": 481.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 1785872.7272727275, "kensuu": 26, "hanbai": 3451600.0, "shohinka": 162.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "1": {"名古屋": {"arari": 11281235.636363633, "kensuu": 131, "hanbai": 22255172.0, "shohinka": 653.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "大阪": {"arari": 25774295.27272727, "kensuu": 171, "hanbai": 44269068.0, "shohinka": 2260.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "東住吉": {"arari": 12488912.727272725, "kensuu": 125, "hanbai": 24656140.0, "shohinka": 647.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "神戸": {"arari": 5087563.090909092, "kensuu": 49, "hanbai": 12176654.0, "shohinka": 287.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "広島": {"arari": 4772244.727272726, "kensuu": 34, "hanbai": 11824972.0, "shohinka": 226.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}, "福岡": {"arari": 2223998.2727272734, "kensuu": 32, "hanbai": 5781271.0, "shohinka": 111.0, "haichi": 0, "raisuten": 0, "houmon": null, "visitrate": null}}, "2": {"名古屋": {"arari": 16351358.0, "kensuu": 135, "hanbai": 33172358.0, "shohinka": 954.0, "haichi": 0, "raisuten": 0, "houmon": 148.0, "visitrate": 91.22}, "大阪": {"arari": 15138625.999999987, "kensuu": 151, "hanbai": 30075826.0, "shohinka": 1174.0, "haichi": 0, "raisuten": 0, "houmon": 173.0, "visitrate": 87.28}, "東住吉": {"arari": 10157548.181818182, "kensuu": 122, "hanbai": 22332730.0, "shohinka": 518.0, "haichi": 0, "raisuten": 0, "houmon": 124.0, "visitrate": 98.39}, "神戸": {"arari": 4252838.818181821, "kensuu": 52, "hanbai": 8605787.0, "shohinka": 289.0, "haichi": 0, "raisuten": 0, "houmon": 57.0, "visitrate": 91.23}, "広島": {"arari": 3070979.6363636362, "kensuu": 38, "hanbai": 6320416.0, "shohinka": 243.0, "haichi": 0, "raisuten": 0, "houmon": 44.0, "visitrate": 86.36}, "福岡": {"arari": 5284099.545454547, "kensuu": 34, "hanbai": 13150645.0, "shohinka": 189.0, "haichi": 0, "raisuten": 0, "houmon": 47.0, "visitrate": 72.34}}, "3": {"名古屋": {"arari": 17724748.63636363, "kensuu": 161, "hanbai": 34962385.0, "shohinka": 1055.0, "haichi": 0, "raisuten": 0, "houmon": 173.0, "visitrate": 93.06}, "大阪": {"arari": 22841465.909090884, "kensuu": 225, "hanbai": 40863975.0, "shohinka": 1689.0, "haichi": 0, "raisuten": 0, "houmon": 251.0, "visitrate": 89.64}, "東住吉": {"arari": 15828063.181818185, "kensuu": 202, "hanbai": 34480245.0, "shohinka": 885.0, "haichi": 0, "raisuten": 0, "houmon": 209.0, "visitrate": 96.65}, "神戸": {"arari": 9742135.818181822, "kensuu": 79, "hanbai": 18283454.0, "shohinka": 807.0, "haichi": 0, "raisuten": 0, "houmon": 85.0, "visitrate": 92.94}, "広島": {"arari": 8429656.545454547, "kensuu": 48, "hanbai": 16237302.0, "shohinka": 477.0, "haichi": 0, "raisuten": 0, "houmon": 57.0, "visitrate": 84.21}, "福岡": {"arari": 5334854.545454547, "kensuu": 39, "hanbai": 10780000.0, "shohinka": 419.0, "haichi": 0, "raisuten": 0, "houmon": 46.0, "visitrate": 84.78}}, "4": {"名古屋": {"arari": 19453581.0, "kensuu": 145, "hanbai": 38311581.0, "shohinka": 1072.0, "haichi": 0, "raisuten": 0, "houmon": 154.0, "visitrate": 94.16}, "大阪": {"arari": 19614769.72727274, "kensuu": 204, "hanbai": 44256497.0, "shohinka": 1111.0, "haichi": 0, "raisuten": 0, "houmon": 236.0, "visitrate": 86.44}, "東住吉": {"arari": 7981971.272727277, "kensuu": 126, "hanbai": 15975244.0, "shohinka": 570.0, "haichi": 0, "raisuten": 0, "houmon": 136.0, "visitrate": 92.65}, "神戸": {"arari": 7291217.727272727, "kensuu": 98, "hanbai": 16314945.0, "shohinka": 543.0, "haichi": 0, "raisuten": 0, "houmon": 103.0, "visitrate": 95.15}, "広島": {"arari": 8768399.181818182, "kensuu": 52, "hanbai": 14943381.0, "shohinka": 811.0, "haichi": 0, "raisuten": 0, "houmon": 53.0, "visitrate": 98.11}, "福岡": {"arari": 6134403.7272727275, "kensuu": 44, "hanbai": 12371131.0, "shohinka": 508.0, "haichi": 0, "raisuten": 0, "houmon": 55.0, "visitrate": 80.0}}, "5": {"名古屋": {"arari": 16314377.272727275, "kensuu": 141, "hanbai": 31944650.0, "shohinka": 1002.0, "haichi": 0, "raisuten": 0, "houmon": 154.0, "visitrate": 91.56}, "大阪": {"arari": 20960666.999999996, "kensuu": 226, "hanbai": 41687667.0, "shohinka": 1633.0, "haichi": 0, "raisuten": 0, "houmon": 260.0, "visitrate": 86.92}, "東住吉": {"arari": 12374248.727272728, "kensuu": 154, "hanbai": 24779976.0, "shohinka": 626.0, "haichi": 0, "raisuten": 0, "houmon": 164.0, "visitrate": 93.9}, "神戸": {"arari": 8575578.909090908, "kensuu": 93, "hanbai": 16467488.0, "shohinka": 558.0, "haichi": 0, "raisuten": 0, "houmon": 105.0, "visitrate": 88.57}, "広島": {"arari": 8439199.363636365, "kensuu": 56, "hanbai": 15385383.0, "shohinka": 624.0, "haichi": 0, "raisuten": 0, "houmon": 59.0, "visitrate": 94.92}, "福岡": {"arari": 6009965.454545452, "kensuu": 55, "hanbai": 12451420.0, "shohinka": 495.0, "haichi": 0, "raisuten": 0, "houmon": 68.0, "visitrate": 80.88}}, "6": {"名古屋": {"arari": 20807291.272727277, "kensuu": 146, "hanbai": 35293564.0, "shohinka": 1265.0, "haichi": 0, "raisuten": 0, "houmon": 144.0, "visitrate": 88.19}, "大阪": {"arari": 25612615.63636364, "kensuu": 241, "hanbai": 47471252.0, "shohinka": 2031.0, "haichi": 0, "raisuten": 0, "houmon": 260.0, "visitrate": 83.46}, "東住吉": {"arari": 13305443.818181818, "kensuu": 145, "hanbai": 30193762.0, "shohinka": 807.0, "haichi": 0, "raisuten": 0, "houmon": 138.0, "visitrate": 89.13}, "神戸": {"arari": 5218630.636363639, "kensuu": 66, "hanbai": 11198027.0, "shohinka": 344.0, "haichi": 0, "raisuten": 0, "houmon": 65.0, "visitrate": 93.85}, "広島": {"arari": 10242711.181818184, "kensuu": 53, "hanbai": 21591193.0, "shohinka": 621.0, "haichi": 0, "raisuten": 0, "houmon": 44.0, "visitrate": 95.45}, "福岡": {"arari": 5370701.000000001, "kensuu": 56, "hanbai": 12402701.0, "shohinka": 263.0, "haichi": 0, "raisuten": 0, "houmon": 63.0, "visitrate": 82.54}}};
 const SAMPLE_TK = {"7": {"名古屋": {"arari": 804181.8181818185, "kensuu": 29, "hanbai": 1492000.0, "shohinka": 55.0, "haichi": 34, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 485863.63636363635, "kensuu": 34, "hanbai": 819500.0, "shohinka": 50.0, "haichi": 34, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 5038454.545454545, "kensuu": 225, "hanbai": 11673000.0, "shohinka": 288.0, "haichi": 283, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 7388718.909090911, "kensuu": 184, "hanbai": 14697128.0, "shohinka": 542.0, "haichi": 220, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 6260972.181818179, "kensuu": 326, "hanbai": 13007654.0, "shohinka": 521.0, "haichi": 393, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 3822100.000000002, "kensuu": 178, "hanbai": 9081100.0, "shohinka": 258.0, "haichi": 219, "raisuten": 0, "kaitoritsu": null}}, "8": {"名古屋": {"arari": 722217.090909091, "kensuu": 27, "hanbai": 1348308.0, "shohinka": 69.0, "haichi": 32, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 897181.8181818181, "kensuu": 61, "hanbai": 1714500.0, "shohinka": 76.0, "haichi": 67, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 9963345.454545453, "kensuu": 414, "hanbai": 22501800.0, "shohinka": 528.0, "haichi": 424, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 9064962.090909092, "kensuu": 302, "hanbai": 17796553.0, "shohinka": 704.0, "haichi": 337, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 7791979.272727268, "kensuu": 424, "hanbai": 17599352.0, "shohinka": 675.0, "haichi": 484, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 7037439.181818186, "kensuu": 257, "hanbai": 15571621.0, "shohinka": 465.0, "haichi": 311, "raisuten": 0, "kaitoritsu": null}}, "9": {"名古屋": {"arari": 1401090.9090909092, "kensuu": 31, "hanbai": 2320000.0, "shohinka": 66.0, "haichi": 33, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 873427.2727272726, "kensuu": 53, "hanbai": 1785700.0, "shohinka": 83.0, "haichi": 65, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 6486000.000000003, "kensuu": 269, "hanbai": 14506000.0, "shohinka": 358.0, "haichi": 299, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 8745442.45454545, "kensuu": 299, "hanbai": 16859397.0, "shohinka": 646.0, "haichi": 340, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 8550325.181818184, "kensuu": 458, "hanbai": 17747717.0, "shohinka": 750.0, "haichi": 520, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 7581515.818181826, "kensuu": 268, "hanbai": 17417934.0, "shohinka": 453.0, "haichi": 337, "raisuten": 0, "kaitoritsu": null}}, "10": {"名古屋": {"arari": 2519943.545454545, "kensuu": 38, "hanbai": 5569489.0, "shohinka": 186.0, "haichi": 47, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 886591.6363636367, "kensuu": 62, "hanbai": 1652228.0, "shohinka": 79.0, "haichi": 68, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 8133200.0, "kensuu": 327, "hanbai": 17270200.0, "shohinka": 445.0, "haichi": 377, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 11576814.909090906, "kensuu": 314, "hanbai": 21397224.0, "shohinka": 827.0, "haichi": 384, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 7633740.272727276, "kensuu": 404, "hanbai": 17028513.0, "shohinka": 680.0, "haichi": 471, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 7354278.545454549, "kensuu": 257, "hanbai": 16319824.0, "shohinka": 507.0, "haichi": 304, "raisuten": 0, "kaitoritsu": null}}, "11": {"名古屋": {"arari": 1640296.3636363633, "kensuu": 76, "hanbai": 3182660.0, "shohinka": 132.0, "haichi": 84, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 756790.9090909093, "kensuu": 45, "hanbai": 1427800.0, "shohinka": 64.0, "haichi": 50, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 7749925.09090909, "kensuu": 413, "hanbai": 16709016.0, "shohinka": 568.0, "haichi": 451, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 7610331.363636367, "kensuu": 220, "hanbai": 15877955.0, "shohinka": 489.0, "haichi": 259, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 4986124.454545454, "kensuu": 226, "hanbai": 11828549.0, "shohinka": 400.0, "haichi": 257, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 6073418.181818186, "kensuu": 226, "hanbai": 13614600.0, "shohinka": 395.0, "haichi": 268, "raisuten": 0, "kaitoritsu": null}}, "12": {"名古屋": {"arari": 1897670.9090909092, "kensuu": 69, "hanbai": 3537580.0, "shohinka": 167.0, "haichi": 81, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 778681.8181818186, "kensuu": 64, "hanbai": 1421500.0, "shohinka": 83.0, "haichi": 72, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 12614677.0, "kensuu": 533, "hanbai": 25597077.0, "shohinka": 903.0, "haichi": 585, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 7603801.272727275, "kensuu": 270, "hanbai": 16123074.0, "shohinka": 634.0, "haichi": 297, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 5157415.999999998, "kensuu": 237, "hanbai": 11932816.0, "shohinka": 448.0, "haichi": 280, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 6731775.36363636, "kensuu": 222, "hanbai": 14225539.0, "shohinka": 562.0, "haichi": 224, "raisuten": 0, "kaitoritsu": null}}, "1": {"名古屋": {"arari": 3161827.272727273, "kensuu": 97, "hanbai": 6077600.0, "shohinka": 284.0, "haichi": 101, "raisuten": 0, "kaitoritsu": null}, "大阪": {"arari": 751863.6363636366, "kensuu": 62, "hanbai": 1347500.0, "shohinka": 91.0, "haichi": 68, "raisuten": 0, "kaitoritsu": null}, "東住吉": {"arari": 9713505.72727273, "kensuu": 506, "hanbai": 20601933.0, "shohinka": 647.0, "haichi": 553, "raisuten": 0, "kaitoritsu": null}, "神戸": {"arari": 6706360.272727281, "kensuu": 243, "hanbai": 12627153.0, "shohinka": 639.0, "haichi": 277, "raisuten": 0, "kaitoritsu": null}, "広島": {"arari": 5925780.000000004, "kensuu": 245, "hanbai": 14458080.0, "shohinka": 468.0, "haichi": 243, "raisuten": 0, "kaitoritsu": null}, "福岡": {"arari": 4393972.7272727275, "kensuu": 167, "hanbai": 10017300.0, "shohinka": 315.0, "haichi": 186, "raisuten": 0, "kaitoritsu": null}}, "2": {"名古屋": {"arari": 1505007.2727272727, "kensuu": 64, "hanbai": 3380280.0, "shohinka": 143.0, "haichi": 60, "raisuten": 0, "kaitoritsu": 106.67}, "大阪": {"arari": 417090.0000000002, "kensuu": 36, "hanbai": 890290.0, "shohinka": 62.0, "haichi": 32, "raisuten": 0, "kaitoritsu": 112.5}, "東住吉": {"arari": 8785927.909090908, "kensuu": 433, "hanbai": 20737837.0, "shohinka": 579.0, "haichi": 461, "raisuten": 0, "kaitoritsu": 93.93}, "神戸": {"arari": 5695019.090909092, "kensuu": 183, "hanbai": 10828210.0, "shohinka": 474.0, "haichi": 195, "raisuten": 0, "kaitoritsu": 93.85}, "広島": {"arari": 4773443.0, "kensuu": 197, "hanbai": 11025443.0, "shohinka": 353.0, "haichi": 203, "raisuten": 0, "kaitoritsu": 97.04}, "福岡": {"arari": 5612730.909090909, "kensuu": 163, "hanbai": 12632840.0, "shohinka": 329.0, "haichi": 164, "raisuten": 0, "kaitoritsu": 100.0}}, "3": {"名古屋": {"arari": 1675063.727272728, "kensuu": 54, "hanbai": 3467591.0, "shohinka": 184.0, "haichi": 62, "raisuten": 0, "kaitoritsu": 87.1}, "大阪": {"arari": 558027.2727272728, "kensuu": 50, "hanbai": 1076300.0, "shohinka": 66.0, "haichi": 57, "raisuten": 0, "kaitoritsu": 87.72}, "東住吉": {"arari": 10160430.454545459, "kensuu": 497, "hanbai": 22705385.0, "shohinka": 634.0, "haichi": 524, "raisuten": 0, "kaitoritsu": 94.85}, "神戸": {"arari": 8420987.363636363, "kensuu": 254, "hanbai": 18014851.0, "shohinka": 622.0, "haichi": 267, "raisuten": 0, "kaitoritsu": 95.13}, "広島": {"arari": 4623045.727272725, "kensuu": 215, "hanbai": 11056573.0, "shohinka": 407.0, "haichi": 238, "raisuten": 0, "kaitoritsu": 90.34}, "福岡": {"arari": 5351141.818181817, "kensuu": 153, "hanbai": 12427460.0, "shohinka": 340.0, "haichi": 186, "raisuten": 0, "kaitoritsu": 82.26}}, "4": {"名古屋": {"arari": 2013925.4545454546, "kensuu": 70, "hanbai": 4001380.0, "shohinka": 205.0, "haichi": 71, "raisuten": 0, "kaitoritsu": 98.59}, "大阪": {"arari": 1147428.1818181823, "kensuu": 66, "hanbai": 2568810.0, "shohinka": 92.0, "haichi": 68, "raisuten": 0, "kaitoritsu": 97.06}, "東住吉": {"arari": 9094997.818181826, "kensuu": 438, "hanbai": 20281516.0, "shohinka": 595.0, "haichi": 432, "raisuten": 0, "kaitoritsu": 101.39}, "神戸": {"arari": 8520933.45454546, "kensuu": 236, "hanbai": 17784528.0, "shohinka": 730.0, "haichi": 250, "raisuten": 0, "kaitoritsu": 94.4}, "広島": {"arari": 6387689.090909094, "kensuu": 252, "hanbai": 15693580.0, "shohinka": 497.0, "haichi": 264, "raisuten": 0, "kaitoritsu": 95.45}, "福岡": {"arari": 7808627.272727272, "kensuu": 187, "hanbai": 16676900.0, "shohinka": 451.0, "haichi": 182, "raisuten": 0, "kaitoritsu": 102.75}}, "5": {"名古屋": {"arari": 1767583.636363636, "kensuu": 69, "hanbai": 3829720.0, "shohinka": 120.0, "haichi": 73, "raisuten": 0, "kaitoritsu": 94.52}, "大阪": {"arari": 1662710.0, "kensuu": 84, "hanbai": 3392510.0, "shohinka": 182.0, "haichi": 87, "raisuten": 0, "kaitoritsu": 96.55}, "東住吉": {"arari": 10654436.363636363, "kensuu": 456, "hanbai": 23676600.0, "shohinka": 681.0, "haichi": 483, "raisuten": 0, "kaitoritsu": 94.42}, "神戸": {"arari": 6405852.000000001, "kensuu": 213, "hanbai": 13294352.0, "shohinka": 541.0, "haichi": 218, "raisuten": 0, "kaitoritsu": 97.71}, "広島": {"arari": 6248503.909090913, "kensuu": 231, "hanbai": 14549813.0, "shohinka": 491.0, "haichi": 241, "raisuten": 0, "kaitoritsu": 95.85}, "福岡": {"arari": 5922373.636363636, "kensuu": 176, "hanbai": 13358010.0, "shohinka": 385.0, "haichi": 184, "raisuten": 0, "kaitoritsu": 95.65}}, "6": {"名古屋": {"arari": 1425029.0909090906, "kensuu": 46, "hanbai": 3057920.0, "shohinka": 80.0, "haichi": 47, "raisuten": 0, "kaitoritsu": 97.62}, "大阪": {"arari": 1416005.4545454548, "kensuu": 77, "hanbai": 2702760.0, "shohinka": 131.0, "haichi": 70, "raisuten": 0, "kaitoritsu": 109.38}, "東住吉": {"arari": 7231875.454545454, "kensuu": 279, "hanbai": 15417930.0, "shohinka": 409.0, "haichi": 288, "raisuten": 0, "kaitoritsu": 105.86}, "神戸": {"arari": 5830108.818181817, "kensuu": 268, "hanbai": 12806127.0, "shohinka": 540.0, "haichi": 280, "raisuten": 0, "kaitoritsu": 98.31}, "広島": {"arari": 5153481.636363636, "kensuu": 238, "hanbai": 12866018.0, "shohinka": 513.0, "haichi": 246, "raisuten": 0, "kaitoritsu": 95.48}, "福岡": {"arari": 7334188.090909092, "kensuu": 181, "hanbai": 16253779.0, "shohinka": 626.0, "haichi": 217, "raisuten": 0, "kaitoritsu": 85.64}}};
 const SAMPLE_ST = {"7": {"名古屋": {"arari": 10627149.272727273, "kensuu": 282, "hanbai": 21525422.0, "shohinka": 666.0, "haichi": 0, "raisuten": 383, "kaitoritsu": null}, "大阪": {"arari": 7483034.000000003, "kensuu": 232, "hanbai": 15856134.0, "shohinka": 627.0, "haichi": 0, "raisuten": 345, "kaitoritsu": null}, "東住吉": {"arari": 4544196.363636366, "kensuu": 153, "hanbai": 9868560.0, "shohinka": 376.0, "haichi": 0, "raisuten": 260, "kaitoritsu": null}, "神戸": {"arari": 3479649.9999999995, "kensuu": 122, "hanbai": 6668450.0, "shohinka": 342.0, "haichi": 0, "raisuten": 174, "kaitoritsu": null}, "広島": {"arari": 2349472.727272728, "kensuu": 86, "hanbai": 5446200.0, "shohinka": 164.0, "haichi": 0, "raisuten": 124, "kaitoritsu": null}, "福岡": {"arari": 5772762.090909091, "kensuu": 176, "hanbai": 12737853.0, "shohinka": 358.0, "haichi": 0, "raisuten": 275, "kaitoritsu": null}}, "8": {"名古屋": {"arari": 11914675.181818182, "kensuu": 314, "hanbai": 26542607.0, "shohinka": 834.0, "haichi": 0, "raisuten": 461, "kaitoritsu": null}, "大阪": {"arari": 8223471.3636363605, "kensuu": 258, "hanbai": 17427835.0, "shohinka": 520.0, "haichi": 0, "raisuten": 404, "kaitoritsu": null}, "東住吉": {"arari": 5223003.81818182, "kensuu": 196, "hanbai": 11512822.0, "shohinka": 408.0, "haichi": 0, "raisuten": 307, "kaitoritsu": null}, "神戸": {"arari": 3418336.3636363633, "kensuu": 149, "hanbai": 6701700.0, "shohinka": 295.0, "haichi": 0, "raisuten": 227, "kaitoritsu": null}, "広島": {"arari": 2944138.1818181826, "kensuu": 108, "hanbai": 6229800.0, "shohinka": 218.0, "haichi": 0, "raisuten": 151, "kaitoritsu": null}, "福岡": {"arari": 6514895.7272727275, "kensuu": 194, "hanbai": 13365623.0, "shohinka": 451.0, "haichi": 0, "raisuten": 321, "kaitoritsu": null}}, "9": {"名古屋": {"arari": 10241489.363636367, "kensuu": 326, "hanbai": 22556853.0, "shohinka": 688.0, "haichi": 0, "raisuten": 451, "kaitoritsu": null}, "大阪": {"arari": 9778678.272727273, "kensuu": 276, "hanbai": 21923951.0, "shohinka": 565.0, "haichi": 0, "raisuten": 421, "kaitoritsu": null}, "東住吉": {"arari": 6775131.181818182, "kensuu": 201, "hanbai": 16246713.0, "shohinka": 476.0, "haichi": 0, "raisuten": 340, "kaitoritsu": null}, "神戸": {"arari": 7190451.818181821, "kensuu": 170, "hanbai": 12517270.0, "shohinka": 743.0, "haichi": 0, "raisuten": 237, "kaitoritsu": null}, "広島": {"arari": 2638135.181818182, "kensuu": 102, "hanbai": 5430317.0, "shohinka": 175.0, "haichi": 0, "raisuten": 151, "kaitoritsu": null}, "福岡": {"arari": 5506210.636363639, "kensuu": 221, "hanbai": 11952847.0, "shohinka": 424.0, "haichi": 0, "raisuten": 340, "kaitoritsu": null}}, "10": {"名古屋": {"arari": 11193331.636363637, "kensuu": 328, "hanbai": 26735968.0, "shohinka": 718.0, "haichi": 0, "raisuten": 510, "kaitoritsu": null}, "大阪": {"arari": 8424278.727272723, "kensuu": 269, "hanbai": 17295506.0, "shohinka": 580.0, "haichi": 0, "raisuten": 405, "kaitoritsu": null}, "東住吉": {"arari": 6083367.454545456, "kensuu": 191, "hanbai": 13756202.0, "shohinka": 366.0, "haichi": 0, "raisuten": 326, "kaitoritsu": null}, "神戸": {"arari": 4184426.3636363624, "kensuu": 148, "hanbai": 8092790.0, "shohinka": 406.0, "haichi": 0, "raisuten": 222, "kaitoritsu": null}, "広島": {"arari": 2212318.0909090913, "kensuu": 95, "hanbai": 4921409.0, "shohinka": 188.0, "haichi": 0, "raisuten": 167, "kaitoritsu": null}, "福岡": {"arari": 7141014.999999996, "kensuu": 235, "hanbai": 17154015.0, "shohinka": 445.0, "haichi": 0, "raisuten": 381, "kaitoritsu": null}}, "11": {"名古屋": {"arari": 10952359.363636358, "kensuu": 322, "hanbai": 24218723.0, "shohinka": 713.0, "haichi": 0, "raisuten": 481, "kaitoritsu": null}, "大阪": {"arari": 8081689.090909092, "kensuu": 273, "hanbai": 17168580.0, "shohinka": 571.0, "haichi": 0, "raisuten": 422, "kaitoritsu": null}, "東住吉": {"arari": 5645591.636363638, "kensuu": 204, "hanbai": 13905728.0, "shohinka": 458.0, "haichi": 0, "raisuten": 340, "kaitoritsu": null}, "神戸": {"arari": 3721974.636363636, "kensuu": 179, "hanbai": 7265611.0, "shohinka": 327.0, "haichi": 0, "raisuten": 274, "kaitoritsu": null}, "広島": {"arari": 2869213.1818181835, "kensuu": 115, "hanbai": 6593195.0, "shohinka": 196.0, "haichi": 0, "raisuten": 191, "kaitoritsu": null}, "福岡": {"arari": 8403615.818181824, "kensuu": 231, "hanbai": 17536434.0, "shohinka": 502.0, "haichi": 0, "raisuten": 388, "kaitoritsu": null}}, "12": {"名古屋": {"arari": 11048958.727272728, "kensuu": 290, "hanbai": 26106686.0, "shohinka": 641.0, "haichi": 0, "raisuten": 436, "kaitoritsu": null}, "大阪": {"arari": 11380304.909090908, "kensuu": 265, "hanbai": 24942014.0, "shohinka": 616.0, "haichi": 0, "raisuten": 395, "kaitoritsu": null}, "東住吉": {"arari": 6184491.454545456, "kensuu": 204, "hanbai": 13733946.0, "shohinka": 436.0, "haichi": 0, "raisuten": 317, "kaitoritsu": null}, "神戸": {"arari": 4232525.909090909, "kensuu": 166, "hanbai": 8349005.0, "shohinka": 373.0, "haichi": 0, "raisuten": 216, "kaitoritsu": null}, "広島": {"arari": 3342317.818181818, "kensuu": 112, "hanbai": 7968636.0, "shohinka": 234.0, "haichi": 0, "raisuten": 163, "kaitoritsu": null}, "福岡": {"arari": 5950883.636363637, "kensuu": 220, "hanbai": 12986520.0, "shohinka": 405.0, "haichi": 0, "raisuten": 358, "kaitoritsu": null}}, "1": {"名古屋": {"arari": 10487644.272727277, "kensuu": 306, "hanbai": 23582917.0, "shohinka": 645.0, "haichi": 0, "raisuten": 446, "kaitoritsu": null}, "大阪": {"arari": 8806787.000000002, "kensuu": 256, "hanbai": 17972687.0, "shohinka": 548.0, "haichi": 0, "raisuten": 414, "kaitoritsu": null}, "東住吉": {"arari": 5316374.636363635, "kensuu": 195, "hanbai": 11799511.0, "shohinka": 405.0, "haichi": 0, "raisuten": 325, "kaitoritsu": null}, "神戸": {"arari": 3358041.272727275, "kensuu": 157, "hanbai": 7494614.0, "shohinka": 302.0, "haichi": 0, "raisuten": 244, "kaitoritsu": null}, "広島": {"arari": 3150703.0, "kensuu": 107, "hanbai": 8078803.0, "shohinka": 216.0, "haichi": 0, "raisuten": 165, "kaitoritsu": null}, "福岡": {"arari": 5305513.090909092, "kensuu": 183, "hanbai": 12863904.0, "shohinka": 326.0, "haichi": 0, "raisuten": 337, "kaitoritsu": null}}, "2": {"名古屋": {"arari": 10496139.090909095, "kensuu": 293, "hanbai": 22418330.0, "shohinka": 700.0, "haichi": 0, "raisuten": 413, "kaitoritsu": 70.94, "raisuten_known": 413.0}, "大阪": {"arari": 7371940.181818186, "kensuu": 270, "hanbai": 16495122.0, "shohinka": 632.0, "haichi": 0, "raisuten": 364, "kaitoritsu": 74.18, "raisuten_known": 364.0}, "東住吉": {"arari": 6660521.272727276, "kensuu": 203, "hanbai": 14233694.0, "shohinka": 589.0, "haichi": 0, "raisuten": 308, "kaitoritsu": 65.91, "raisuten_known": 308.0}, "神戸": {"arari": 3115210.090909092, "kensuu": 140, "hanbai": 6515801.0, "shohinka": 311.0, "haichi": 0, "raisuten": 194, "kaitoritsu": 72.16, "raisuten_known": 194.0}, "広島": {"arari": 6003540.636363637, "kensuu": 108, "hanbai": 11061577.0, "shohinka": 329.0, "haichi": 0, "raisuten": 153, "kaitoritsu": 70.59, "raisuten_known": 153.0}, "福岡": {"arari": 5385942.181818181, "kensuu": 199, "hanbai": 12088124.0, "shohinka": 402.0, "haichi": 0, "raisuten": 295, "kaitoritsu": 67.46, "raisuten_known": 295.0}}, "3": {"名古屋": {"arari": 13063460.545454543, "kensuu": 378, "hanbai": 31496006.0, "shohinka": 790.0, "haichi": 0, "raisuten": 523, "kaitoritsu": 72.14, "raisuten_known": 524.0}, "大阪": {"arari": 7935008.363636363, "kensuu": 292, "hanbai": 17014652.0, "shohinka": 657.0, "haichi": 0, "raisuten": 404, "kaitoritsu": 72.28, "raisuten_known": 404.0}, "東住吉": {"arari": 5580525.81818182, "kensuu": 236, "hanbai": 14006344.0, "shohinka": 473.0, "haichi": 0, "raisuten": 303, "kaitoritsu": 77.89, "raisuten_known": 303.0}, "神戸": {"arari": 4683286.7272727275, "kensuu": 210, "hanbai": 9661314.0, "shohinka": 473.0, "haichi": 0, "raisuten": 249, "kaitoritsu": 84.34, "raisuten_known": 249.0}, "広島": {"arari": 3496337.363636364, "kensuu": 157, "hanbai": 7797351.0, "shohinka": 431.0, "haichi": 0, "raisuten": 213, "kaitoritsu": 73.71, "raisuten_known": 213.0}, "福岡": {"arari": 7715962.636363635, "kensuu": 265, "hanbai": 16050999.0, "shohinka": 536.0, "haichi": 0, "raisuten": 396, "kaitoritsu": 66.92, "raisuten_known": 396.0}}, "4": {"名古屋": {"arari": 11961528.818181816, "kensuu": 318, "hanbai": 26650347.0, "shohinka": 671.0, "haichi": 0, "raisuten": 446, "kaitoritsu": 71.3, "raisuten_known": 446.0}, "大阪": {"arari": 9543740.272727273, "kensuu": 288, "hanbai": 19752313.0, "shohinka": 803.0, "haichi": 0, "raisuten": 401, "kaitoritsu": 71.82, "raisuten_known": 401.0}, "東住吉": {"arari": 6485176.272727273, "kensuu": 242, "hanbai": 14935449.0, "shohinka": 552.0, "haichi": 0, "raisuten": 330, "kaitoritsu": 73.33, "raisuten_known": 330.0}, "神戸": {"arari": 4624826.545454544, "kensuu": 186, "hanbai": 11001682.0, "shohinka": 426.0, "haichi": 0, "raisuten": 242, "kaitoritsu": 76.86, "raisuten_known": 242.0}, "広島": {"arari": 3167215.727272728, "kensuu": 146, "hanbai": 8504443.0, "shohinka": 345.0, "haichi": 0, "raisuten": 209, "kaitoritsu": 69.86, "raisuten_known": 209.0}, "福岡": {"arari": 6222074.454545456, "kensuu": 224, "hanbai": 13231029.0, "shohinka": 421.0, "haichi": 0, "raisuten": 338, "kaitoritsu": 66.08, "raisuten_known": 339.0}}, "5": {"名古屋": {"arari": 14010558.090909103, "kensuu": 381, "hanbai": 31593649.0, "shohinka": 811.0, "haichi": 0, "raisuten": 538, "kaitoritsu": 70.84, "raisuten_known": 847.0}, "大阪": {"arari": 8537519.27272728, "kensuu": 271, "hanbai": 17895292.0, "shohinka": 648.0, "haichi": 0, "raisuten": 400, "kaitoritsu": 67.08, "raisuten_known": 638.0}, "東住吉": {"arari": 7532603.363636365, "kensuu": 251, "hanbai": 15746967.0, "shohinka": 580.0, "haichi": 0, "raisuten": 361, "kaitoritsu": 69.07, "raisuten_known": 569.0}, "神戸": {"arari": 3898680.454545453, "kensuu": 180, "hanbai": 8128675.0, "shohinka": 401.0, "haichi": 0, "raisuten": 241, "kaitoritsu": 73.78, "raisuten_known": 389.0}, "広島": {"arari": 3979431.818181819, "kensuu": 187, "hanbai": 9114050.0, "shohinka": 432.0, "haichi": 0, "raisuten": 261, "kaitoritsu": 70.98, "raisuten_known": 417.0}, "福岡": {"arari": 11242536.363636352, "kensuu": 307, "hanbai": 25195900.0, "shohinka": 608.0, "haichi": 0, "raisuten": 450, "kaitoritsu": 67.77, "raisuten_known": 723.0}}, "6": {"名古屋": {"arari": 10565577.727272728, "kensuu": 300, "hanbai": 22400805.0, "shohinka": 796.0, "haichi": 0, "raisuten": 413, "kaitoritsu": 73.05, "raisuten_known": 538.0}, "大阪": {"arari": 9343442.909090914, "kensuu": 254, "hanbai": 19293552.0, "shohinka": 606.0, "haichi": 0, "raisuten": 345, "kaitoritsu": 72.32, "raisuten_known": 419.0}, "東住吉": {"arari": 6999753.363636363, "kensuu": 201, "hanbai": 14376117.0, "shohinka": 512.0, "haichi": 0, "raisuten": 280, "kaitoritsu": 74.06, "raisuten_known": 347.0}, "神戸": {"arari": 3721321.818181817, "kensuu": 146, "hanbai": 9020340.0, "shohinka": 344.0, "haichi": 0, "raisuten": 200, "kaitoritsu": 76.01, "raisuten_known": 271.0}, "広島": {"arari": 5757555.363636364, "kensuu": 134, "hanbai": 15541219.0, "shohinka": 341.0, "haichi": 0, "raisuten": 179, "kaitoritsu": 76.92, "raisuten_known": 221.0}, "福岡": {"arari": 6911071.818181819, "kensuu": 220, "hanbai": 16235890.0, "shohinka": 439.0, "haichi": 0, "raisuten": 356, "kaitoritsu": 61.83, "raisuten_known": 448.0}}};
